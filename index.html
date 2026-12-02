@@ -3829,28 +3829,6 @@
       }
     }
 
-    
-      const SpeechRecognition = window.SpeechRecognition || window.webkitSpeechRecognition;
-      if (!SpeechRecognition) {
-        mostrarToast('⚠️ Tu celular no soporta dictado por voz');
-        return;
-      }
-      const recognition = new SpeechRecognition();
-      recognition.lang = 'es-AR';
-      recognition.interimResults = false;
-      mostrarToast('🎙️ Escuchando... Hablá ahora bien claro');
-
-      recognition.onresult = (event) => {
-        const textoHablado = event.results[0][0].transcript;
-        const campo = document.getElementById(idCampo);
-        if (campo) {
-          campo.value = (campo.value ? campo.value + ' ' : '') + textoHablado;
-          mostrarToast('✅ Texto escrito con tu voz');
-        }
-      };
-      recognition.start();
-    }
-
     // Modales de Reclamos y Tickets
     function abrirModalReclamo(modo) {
       const modal = document.getElementById('modalReclamo');
