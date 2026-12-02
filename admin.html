@@ -119,9 +119,10 @@
     .btn-export.active-view { background: #eff6ff; border-color: var(--accent); color: var(--accent); }
 
     /* SECCIONES OCULTAS POR DEFECTO */
-    #vistaReportes, #vistaEmprendedores, #vistaProyectos, #vistaEventos, #vistaRemises, #vistaColectivos {
+   #vistaReportes, #vistaEmprendedores, #vistaProyectos, #vistaEventos, #vistaRemises, #vistaColectivos, #vistaComunicados {
       display: none; margin-bottom: 24px; animation: fadeIn 0.25s ease;
     }
+    .card.comunicado-card-admin { border-left-color: var(--red); }
     @keyframes fadeIn { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
 
     .reports-grid {
@@ -401,6 +402,9 @@
     <div class="nav-tabs">
       <div class="tab-group">
         <button type="button" class="tab-btn active" id="tabBandeja" onclick="cambiarVista('bandeja')">📋 Reclamos</button>
+        <button type="button" class="tab-btn" id="tabComunicados" onclick="cambiarVista('comunicados')">
+          📢 Comunicados <span class="badge-pend-emp" id="badgeComActivos" style="display:none;background:#dc2626;">0</span>
+        </button>
         <button type="button" class="tab-btn" id="tabEventos" onclick="cambiarVista('eventos')">🎉 Eventos y Ferias</button>
         <button type="button" class="tab-btn" id="tabRemises" onclick="cambiarVista('remises')">
           🚕 Aprobar Remiseros <span class="badge-pend-emp" id="badgeRemPendientes" style="display:none;">0</span>
@@ -419,6 +423,52 @@
         <button type="button" class="btn-export" onclick="window.print()">🖨️ Imprimir / PDF</button>
         <button type="button" class="btn-export" onclick="exportarCSV()">📥 Descargar Excel (CSV)</button>
       </div>
+    </div>
+
+<!-- ===================================================================== -->
+    <!-- NUEVA VISTA: COMUNICADOS OFICIALES (CORTES, CLIMA, EVENTOS) -->
+    <!-- ===================================================================== -->
+    <div id="vistaComunicados">
+      <div class="filters-wrapper">
+        <div style="margin-bottom:14px;">
+          <h3 style="font-size:16px;font-weight:800;color:var(--red);">📢 Comunicados Oficiales (Pop-up + Cartel Fijo Superior)</h3>
+          <p style="font-size:12.5px;color:var(--muted);">Publicá avisos importantes (cortes de luz/agua, alertas de lluvia o eventos como El Milagrito). Al vecino le salta una vez en grande y luego queda fijo en la barra superior hasta que venza o lo pauses.</p>
+        </div>
+
+        <div style="background:var(--card-sub);padding:14px;border-radius:12px;border:1px dashed var(--border);">
+          <div style="font-size:13px;font-weight:800;margin-bottom:10px;color:var(--text);">➕ Publicar Nuevo Comunicado Oficial</div>
+          <div class="controls">
+            <div class="field-group">
+              <label class="field-label">Tipo de Aviso (Define el Color)</label>
+              <select id="nuevoComTipo">
+                <option value="ALERTA">🚨 Alerta / Clima / Emergencia (Rojo)</option>
+                <option value="SERVICIO">⚡ Corte de Luz / Agua / Servicio (Amarillo)</option>
+                <option value="EVENTO">🎉 Evento Importante / El Milagrito (Azul)</option>
+                <option value="INFO">📢 Comunicado General (Verde)</option>
+              </select>
+            </div>
+            <div class="field-group">
+              <label class="field-label">Título Corto (Se ve en la barra fija)</label>
+              <input type="text" id="nuevoComTitulo" placeholder="Ej: Corte programado de luz — EDESA" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Horario / Vigencia (Texto para el vecino)</label>
+              <input type="text" id="nuevoComVigencia" placeholder="Ej: Hoy de 14:00 a 17:00 hs" />
+            </div>
+            <div class="field-group">
+              <label class="field-label">Vencimiento Automático (Opcional)</label>
+              <input type="datetime-local" id="nuevoComVence" />
+            </div>
+          </div>
+          <div class="field-group" style="margin-bottom:10px;">
+            <label class="field-label">Mensaje Completo del Comunicado</label>
+            <textarea id="nuevoComMensaje" class="textarea-nota" style="margin-bottom:4px;" placeholder="Detallá barrios afectados, recomendaciones por lluvia o cronograma del evento..."></textarea>
+          </div>
+          <button type="button" class="btn-save" style="background:#dc2626;" onclick="crearNuevoComunicadoAdmin()">📢 Publicar Comunicado Ahora</button>
+        </div>
+      </div>
+
+      <div class="claims" id="contenedorComunicadosAdmin"></div>
     </div>
 
     <!-- ===================================================================== -->
@@ -701,7 +751,7 @@
   </div>
 
   <script>
-    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbw9MULLOGKf3ALQ38pS72ugsUMZfYAw1QNEp5odVdEkcMTQeQWYf-22ryxkunmyWZqw/exec';
+    const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbxom0F6-jsYYWjwh3tRfiGG-wLUCbSEzXy5_KmYvW9y0anIT0QyFyWgkgtLA84m49J6/exec';
 
     let datos = [];
     let datosEmprendedores = [];
@@ -709,6 +759,7 @@
     let datosEventos = [];
     let datosRemiseros = [];
     let datosParadas = [];
+    let datosComunicados = [];
     let evidenciasTmp = {};
 
     window.onload = function() {
@@ -735,6 +786,7 @@
       fetchRemiserosAdmin();
       fetchEventosAdmin();
       fetchParadasAdmin();
+      fetchComunicadosAdmin();
     }
 
     function toggleDarkMode() {
@@ -797,6 +849,10 @@
       document.getElementById('vistaEmprendedores').style.display = vista === 'emprendedores' ? 'block' : 'none';
       document.getElementById('vistaReportes').style.display = vista === 'reportes' ? 'block' : 'none';
 
+      document.getElementById('vistaComunicados').style.display = vista === 'comunicados' ? 'block' : 'none';
+      document.getElementById('tabComunicados').classList.toggle('active', vista === 'comunicados');
+      if (vista === 'comunicados') fetchComunicadosAdmin();
+
       document.getElementById('tabBandeja').classList.toggle('active', vista === 'bandeja');
       document.getElementById('tabEventos').classList.toggle('active', vista === 'eventos');
       document.getElementById('tabRemises').classList.toggle('active', vista === 'remises');
@@ -811,6 +867,182 @@
       if (vista === 'eventos') fetchEventosAdmin();
       if (vista === 'remises') fetchRemiserosAdmin();
       if (vista === 'colectivos') fetchParadasAdmin();
+    }
+
+    // =========================================================================
+    // NUEVO MÓDULO ADMIN: COMUNICADOS OFICIALES
+    // =========================================================================
+    async function fetchComunicadosAdmin() {
+      const cont = document.getElementById('contenedorComunicadosAdmin');
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({ accion: 'listarComunicadosAdmin', pin: localStorage.getItem('muni_pin') }),
+          redirect: 'follow'
+        });
+        const d = await res.json();
+        if (d.status === 'success') {
+          datosComunicados = d.comunicados || [];
+          const cantActivos = datosComunicados.filter(function(c) {
+            return String(c.estado).includes('Activo') && !c.vencido;
+          }).length;
+          const badge = document.getElementById('badgeComActivos');
+          if (badge) {
+            badge.style.display = cantActivos > 0 ? 'inline-block' : 'none';
+            badge.innerText = cantActivos;
+          }
+          renderComunicadosAdmin();
+        }
+      } catch (e) {
+        if (cont) cont.innerHTML = '<div style="padding:20px;color:var(--red);">Error al cargar comunicados oficiales.</div>';
+      }
+    }
+
+    async function crearNuevoComunicadoAdmin() {
+      const tipo = document.getElementById('nuevoComTipo').value;
+      const titulo = document.getElementById('nuevoComTitulo').value.trim();
+      const vigencia = document.getElementById('nuevoComVigencia').value.trim();
+      const venceIso = document.getElementById('nuevoComVence').value.trim();
+      const mensaje = document.getElementById('nuevoComMensaje').value.trim();
+
+      if (!titulo || !mensaje) {
+        alert('⚠️ Completá al menos el Título y el Mensaje del comunicado.');
+        return;
+      }
+
+      showToast('⏳ Publicando comunicado oficial...');
+      try {
+        const res = await fetch(SCRIPT_URL, {
+          method: 'POST',
+          headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+          body: JSON.stringify({
+            accion: 'guardarComunicadoAdmin',
+            pin: localStorage.getItem('muni_pin'),
+            id: '',
+            tipo: tipo,
+            titulo: titulo,
+            vigencia: vigencia,
+            venceIso: venceIso,
+            mensaje: mensaje,
+            estado: '✅ Activo',
+            operador: localStorage.getItem('muni_op') || 'Municipalidad'
+          }),
+          redirect: 'follow'
+        });
+        const d = await res.json();
+        if (d.status === 'success') {
+          document.getElementById('nuevoComTitulo').value = '';
+          document.getElementById('nuevoComVigencia').value = '';
+          document.getElementById('nuevoComVence').value = '';
+          document.getElementById('nuevoComMensaje').value = '';
+          showToast('📢 Comunicado publicado en la App Ciudadana');
+          fetchComunicadosAdmin();
+        }
+      } catch (e) {
+        alert('Error al publicar comunicado.');
+      }
+    }
+
+    function renderComunicadosAdmin() {
+      const cont = document.getElementById('contenedorComunicadosAdmin');
+      if (!datosComunicados.length) {
+        cont.innerHTML = '<div style="text-align:center; padding:35px; color:var(--muted); background:var(--card); border-radius:14px; border:1px solid var(--border);">📢 No hay comunicados publicados todavía.</div>';
+        return;
+      }
+
+      cont.innerHTML = datosComunicados.map(function(c) {
+        const activo = String(c.estado).includes('Activo');
+        let badgeEst = activo
+          ? (c.vencido ? '<span class="badge-prio prio-ges">⌛ Vencido (Oculto al vecino)</span>' : '<span class="badge-prio prio-inf">✅ Visible en la App</span>')
+          : '<span class="badge-prio prio-urg">⏸️ Pausado</span>';
+
+        return '<div class="card comunicado-card-admin">' +
+          '<div class="card-header">' +
+            '<div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">' +
+              '<span class="badge-id">' + c.id + '</span>' +
+              badgeEst +
+              '<span class="badge-barrio">' + c.tipo + '</span>' +
+            '</div>' +
+            '<span class="time-ago">📅 ' + c.fecha + '</span>' +
+          '</div>' +
+          '<div class="controls">' +
+            '<div class="field-group">' +
+              '<label class="field-label">Tipo</label>' +
+              '<select id="tipo_com_' + c.id + '">' +
+                '<option value="ALERTA" ' + (c.tipo === 'ALERTA' ? 'selected' : '') + '>🚨 Alerta / Clima</option>' +
+                '<option value="SERVICIO" ' + (c.tipo === 'SERVICIO' ? 'selected' : '') + '>⚡ Corte Luz / Agua</option>' +
+                '<option value="EVENTO" ' + (c.tipo === 'EVENTO' ? 'selected' : '') + '>🎉 Evento Importante</option>' +
+                '<option value="INFO" ' + (c.tipo === 'INFO' ? 'selected' : '') + '>📢 Aviso General</option>' +
+              '</select>' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">Título</label>' +
+              '<input type="text" id="tit_com_' + c.id + '" value="' + String(c.titulo || '').replace(/"/g, '&quot;') + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">Horario / Vigencia</label>' +
+              '<input type="text" id="vig_com_' + c.id + '" value="' + String(c.vigencia || '').replace(/"/g, '&quot;') + '" />' +
+            '</div>' +
+            '<div class="field-group">' +
+              '<label class="field-label">Vence Automáticamente</label>' +
+              '<input type="datetime-local" id="ven_com_' + c.id + '" value="' + String(c.venceIso || '') + '" />' +
+            '</div>' +
+          '</div>' +
+          '<div class="field-group">' +
+            '<label class="field-label">Mensaje</label>' +
+            '<textarea id="msg_com_' + c.id + '" class="textarea-nota">' + (c.mensaje || '') + '</textarea>' +
+          '</div>' +
+          '<div class="actions">' +
+            '<div style="display:flex;gap:8px;flex-wrap:wrap;">' +
+              '<button type="button" class="btn-save" onclick="actualizarComunicadoExistente(\'' + c.id + '\', \'✅ Activo\')">💾 Guardar y Activar</button>' +
+              (activo
+                ? '<button type="button" class="btn-evidencia" onclick="actualizarComunicadoExistente(\'' + c.id + '\', \'⏸️ Pausado\')">⏸️ Pausar</button>'
+                : '<button type="button" class="btn-save" style="background:#16a34a;" onclick="actualizarComunicadoExistente(\'' + c.id + '\', \'✅ Activo\')">✅ Reactivar</button>') +
+              '<button type="button" class="btn-evidencia" style="color:#dc2626;" onclick="eliminarComunicadoAdmin(\'' + c.id + '\')">🗑️ Borrar</button>' +
+            '</div>' +
+          '</div>' +
+        '</div>';
+      }).join('');
+    }
+
+    async function actualizarComunicadoExistente(id, nuevoEstado) {
+      showToast('⏳ Actualizando comunicado...');
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          accion: 'guardarComunicadoAdmin',
+          pin: localStorage.getItem('muni_pin'),
+          id: id,
+          tipo: document.getElementById('tipo_com_' + id).value,
+          titulo: document.getElementById('tit_com_' + id).value.trim(),
+          vigencia: document.getElementById('vig_com_' + id).value.trim(),
+          venceIso: document.getElementById('ven_com_' + id).value.trim(),
+          mensaje: document.getElementById('msg_com_' + id).value.trim(),
+          estado: nuevoEstado,
+          operador: localStorage.getItem('muni_op') || 'Municipalidad'
+        }),
+        redirect: 'follow'
+      });
+      showToast('✅ Comunicado actualizado');
+      fetchComunicadosAdmin();
+    }
+
+    async function eliminarComunicadoAdmin(id) {
+      if (!confirm('¿Eliminar definitivamente el comunicado ' + id + '?')) return;
+      await fetch(SCRIPT_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({
+          accion: 'eliminarComunicadoAdmin',
+          pin: localStorage.getItem('muni_pin'),
+          id: id
+        }),
+        redirect: 'follow'
+      });
+      showToast('🗑️ Comunicado eliminado');
+      fetchComunicadosAdmin();
     }
 
     // =========================================================================
